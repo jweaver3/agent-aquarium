@@ -276,6 +276,10 @@ def require_gtk():
 class App:
     def __init__(self):
         self.Gtk, self.Gdk, self.GLib, self.WebKit2 = require_gtk()
+        # WebKitGTK keeps its storage in ~/.local/share/<prgname>: with the default prgname
+        # ("agent-aquarium") that is this app's install folder, so use the bundle id instead.
+        self.GLib.set_prgname("com.danamsalem.agentaquarium")
+        self.GLib.set_application_name("Agent Aquarium")
         # Our --display flag is also Gtk's own X display option: init Gtk with only the
         # program name, so it never parses our arguments (pick a display with $DISPLAY).
         self.Gtk.init(argv=[sys.argv[0]])
