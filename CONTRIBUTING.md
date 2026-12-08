@@ -26,6 +26,10 @@ macos/
 install.sh                Builds from source and installs to /Applications
 screensaver/
   ClaudeLockscreenView.swift   The .saver: a WKWebView showing http://127.0.0.1:4777/?screensaver=1
+linux/
+  agent_aquarium.py       The Linux app: GTK/WebKit windows + tray icon, mirroring the Swift app
+  build.sh                Builds the Linux bundle (Node SEA + the Python app) into build.linux/
+  install.sh, uninstall.sh, release.sh   Per-user install (no sudo) and the release tarball
 brand/                    App icon source
 docs/                     Signing/notarization notes and a manual test checklist
 check.js                  The checks CI runs
@@ -56,6 +60,8 @@ echo '{"session_id":"demo1","hook_event_name":"PreToolUse","cwd":"/tmp/my-projec
 Swap in `"hook_event_name":"PermissionRequest"` for "needs you", or `"Stop"` for "done". `SessionEnd` removes it.
 
 **Full app:** `./install.sh` builds it and installs it to /Applications (replacing the installed copy). Or `macos/build.sh` to only build `build.noindex/Agent Aquarium.app`; quit any installed Agent Aquarium before opening it, since both use the same bundle id and port. After you install a new screensaver build, run `killall legacyScreenSaver` so macOS loads it.
+
+**Linux:** `./linux/install.sh` builds and installs to `~/.local` (no sudo; the server runs as a systemd user service) and opens the app; `linux/build.sh` only builds into `build.linux/`. The fast loop above works unchanged — the Linux app and the macOS app load the same pages, so check a page change in the browser first. Linux specifics (and honest limits) are in [docs/LINUX.md](docs/LINUX.md).
 
 **Checks:** `node check.js` (syntax of every script and page, the server serves its pages, no `google-client.json` committed). CI runs it on every push and pull request.
 

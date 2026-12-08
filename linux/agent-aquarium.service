@@ -1,0 +1,13 @@
+[Unit]
+Description=Agent Aquarium lock-screen server (127.0.0.1:4777)
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=@APP_ROOT@/bin/aquarium-node serve
+Restart=on-failure
+RestartSec=2
+# The server's own log goes to ~/.claude/agent-aquarium/server.log (see docs/LINUX.md).
+
+[Install]
+WantedBy=default.target

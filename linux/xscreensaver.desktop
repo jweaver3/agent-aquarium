@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Agent Aquarium
+Comment=What your AI coding agents are doing while you're away
+Exec="@APP_ROOT@/agent-aquarium" --screensaver
+TryExec="@APP_ROOT@/agent-aquarium"
+Icon=agent-aquarium
+Terminal=false
+Categories=Utility;
+X-Screensaver-Name=agent-aquarium
+X-Screensaver-Text=Agent Aquarium: your agents keep working. Don't tap the glass.

@@ -20,6 +20,7 @@ function ok(msg) { console.log(`  ok  ${msg}`); }
 function fail(msg) { failed++; console.log(`  FAIL  ${msg}`); }
 
 // Parses a script without running it; an HTML page's inline <script> blocks are parsed one by one.
+// The Linux app (linux/agent_aquarium.py) is parsed with python3 when one is around (compile only: no imports).
 function parses(name, text) {
   const scripts = name.endsWith(".html")
     ? [...text.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1])
@@ -73,6 +74,14 @@ async function serves(port) {
   console.log("Syntax");
   syntax(SOURCES.map((f) => [`src/${f}`, fs.readFileSync(path.join(SRC, f), "utf8")]));
   syntax(TOOLS.map((f) => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]));
+
+  try {
+    execFileSync("python3", ["-c", "import sys; compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')", path.join(ROOT, "linux", "agent_aquarium.py")], { stdio: "pipe" });
+    ok("linux/agent_aquarium.py parses");
+  } catch (e) {
+    if (e.code === "ENOENT") ok("python3 not found, skipped linux/agent_aquarium.py");
+    else fail(`linux/agent_aquarium.py: ${String(e.stderr || e.message).trim().split("\n").pop()}`);
+  }
 
   console.log("Server");
   await serves(4891);

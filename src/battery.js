@@ -25,7 +25,38 @@ function int(xml, key) {
 }
 const yes = (xml, key) => new RegExp(`<key>${key}</key>\\s*<true/>`).test(xml);
 
+// Linux: the same numbers from /sys/class/power_supply (no external tools). power_now is µW; energy_now/full
+// are µWh; current_now is µA and voltage_now µV, charge_full µAh. Anything missing just reads as no battery.
+function readLinux() {
+  const base = "/sys/class/power_supply";
+  let names = [];
+  try { names = fs.readdirSync(base); } catch { return { present: false }; }
+  const num = (dir, key) => { try { const n = Number(fs.readFileSync(path.join(dir, key), "utf8").trim()); return Number.isFinite(n) ? n : null; } catch { return null; } };
+  const text = (dir, key) => { try { return fs.readFileSync(path.join(dir, key), "utf8").trim(); } catch { return ""; } };
+  for (const name of names.filter((n) => /^BAT\d/.test(n))) {
+    const dir = path.join(base, name);
+    const percent = num(dir, "capacity");
+    if (percent === null) continue;
+    const status = text(dir, "status"); // Charging | Discharging | Full | Not charging
+    const external = status !== "Discharging";
+    let watts = num(dir, "power_now");
+    if (watts === null) {
+      const ma = num(dir, "current_now"), mv = num(dir, "voltage_now");
+      watts = ma !== null && mv !== null ? (ma * mv) / 1e6 : null; // µA × µV → W
+    } else watts = watts / 1e6; // µW → W
+    let wh = num(dir, "energy_full");
+    if (wh !== null) wh = wh / 1e6; // µWh → Wh
+    else {
+      const mah = num(dir, "charge_full"), mv = num(dir, "voltage_now");
+      wh = mah !== null && mv !== null ? (mah * mv) / 1e12 : null; // µAh × µV → Wh
+    }
+    return { present: true, external, percent, watts: external ? 0 : watts || 0, wh };
+  }
+  return { present: false };
+}
+
 function read() {
+  if (process.platform === "linux") return Promise.resolve().then(readLinux).catch(() => ({ present: false }));
   return new Promise((resolve) => {
     execFile("/usr/sbin/ioreg", ["-rn", "AppleSmartBattery", "-a"], { timeout: 5000, maxBuffer: 4 << 20 }, (err, xml) => {
       if (err || !xml || !xml.includes("<key>Voltage</key>")) return resolve({ present: false }); // no battery (desktop Macs)

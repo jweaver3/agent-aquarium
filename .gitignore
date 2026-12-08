@@ -1,5 +1,7 @@
-# Build output (macos/build.sh, macos/release.sh)
+# Build output (macos/build.sh, macos/release.sh, linux/build.sh, linux/release.sh)
 build.noindex/
+build.linux/
+__pycache__/
 dist/
 *.app
 *.saver

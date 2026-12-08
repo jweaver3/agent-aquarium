@@ -21,7 +21,15 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 
-const APP_DIR = process.env.AGENT_AQUARIUM_RESOURCES || path.resolve(path.dirname(process.execPath), "../Resources/app");
+// macOS bundle: <App>/Resources/app. Linux bundle (linux/build.sh): <bundle>/app, with the binary in
+// <bundle>/bin. Both resolve from the executable's folder; an explicit env var wins over either.
+const APP_DIR = process.env.AGENT_AQUARIUM_RESOURCES || (() => {
+  const bin = path.dirname(process.execPath);
+  for (const rel of [path.join("..", "Resources", "app"), path.join("..", "app"), "app"]) {
+    if (fs.existsSync(path.join(bin, rel, "index.html"))) return path.resolve(bin, rel);
+  }
+  return path.resolve(bin, "../Resources/app"); // the macOS default, as before
+})();
 process.env.CLAUDE_LOCKSCREEN_DIR = process.env.CLAUDE_LOCKSCREEN_DIR || path.join(os.homedir(), ".claude", "agent-aquarium");
 
 const sources = {

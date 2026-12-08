@@ -58,7 +58,9 @@ Nothing about your agents, code or sessions ever leaves your Mac. There's no acc
 
 ## Build from source
 
-**You need:**
+On Linux, everything above is the same except the shell (GTK app, systemd user service, full-screen display instead of a `.saver`): see [LINUX.md](LINUX.md) and `./linux/install.sh`.
+
+**You need (macOS):**
 
 - A Mac with **Apple silicon** and **macOS 13 or later**
 - **Xcode Command Line Tools** (`xcode-select --install`); full Xcode 15 or later also works. There's no Xcode project: the Swift files are compiled with `swiftc`.

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Agent Aquarium Display
+Comment=Agent Aquarium full-screen scene (always-on display; Esc closes)
+Exec="@APP_ROOT@/agent-aquarium" --display
+Icon=agent-aquarium
+Terminal=false
+Categories=Utility;
+StartupNotify=true

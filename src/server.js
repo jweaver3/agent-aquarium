@@ -189,31 +189,40 @@ function removeCalendar(req, res) {
     send(res, 200, calendar.snapshot());
   });
 }
-/* ---------- Keep the Mac awake while agents work ---------- */
-// With "Keep Mac awake" on, macOS's own caffeinate holds off idle sleep (-i: the system only, so the display still
+/* ---------- Keep the computer awake while agents work ---------- */
+// With "Keep awake" on, the OS's own idle inhibitor holds off idle sleep (the system only, so the display still
 // sleeps and the screensaver and locking work as usual) while a session is actively working, and lets go when none is.
 // "Actively" matches the lock screen: a working session that hasn't reported for a while has probably stalled (an
 // interrupted turn sends no Stop), so it stops counting after 5 min of thinking or 20 min inside one tool.
-// -w ties caffeinate to this server, so it never outlives it.
-let caffeinate = null;
+// macOS: caffeinate -i -w <server pid>. Linux: systemd-inhibit --what=idle wrapping a sleep tied to this server
+// (a child of the server, killed with it), so it never outlives the server either.
+let awakeProc = null;
 function workingSessions(list = readSessions(), now = Date.now()) {
   return list.filter((s) => (s.state === "working" || s.state === "thinking") &&
     now - (s.updated_at || 0) <= (s.state === "thinking" ? 5 : 20) * 60e3).length;
 }
 function awakeStatus(list) {
   const working = workingSessions(list);
-  return { on: readConfig().keepAwake === true, holding: !!caffeinate, working };
+  return { on: readConfig().keepAwake === true, holding: !!awakeProc, working };
 }
 function updateAwake() {
-  const want = process.platform === "darwin" && readConfig().keepAwake === true && workingSessions() > 0;
-  if (want && !caffeinate) {
-    caffeinate = spawn("/usr/bin/caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" });
-    caffeinate.on("error", () => { caffeinate = null; });
-    caffeinate.on("exit", function () { if (caffeinate === this) caffeinate = null; });
-  } else if (!want && caffeinate) {
-    caffeinate.kill();
-    caffeinate = null;
+  const want = (process.platform === "darwin" || process.platform === "linux") && readConfig().keepAwake === true && workingSessions() > 0;
+  if (want && !awakeProc) {
+    awakeProc = process.platform === "darwin"
+      ? spawn("/usr/bin/caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" })
+      : spawn("systemd-inhibit", ["--what=idle", "--who=Agent Aquarium", "--why=AI agents are working", "--mode=block", "sleep", "infinity"], { stdio: "ignore" });
+    awakeProc.on("error", () => { awakeProc = null; });
+    awakeProc.on("exit", function () { if (awakeProc === this) awakeProc = null; });
+  } else if (!want && awakeProc) {
+    awakeProc.kill();
+    awakeProc = null;
   }
+}
+
+// Opens a web page in the default browser (Google sign-in, an update page). No-op in tests/headless runs.
+function openExternal(url) {
+  if (process.env.CLAUDE_LOCKSCREEN_NO_OPEN) return;
+  execFile(process.platform === "darwin" ? "/usr/bin/open" : "xdg-open", [url], () => {});
 }
 
 /* ---------- Sign in with Google ---------- */
@@ -223,7 +232,7 @@ function googleRoute(req, res, action) {
       if (action === "connect") {
         const url = google.startAuth();
         // Google blocks sign-in inside embedded web views, so it opens in the default browser.
-        if (!process.env.CLAUDE_LOCKSCREEN_NO_OPEN) execFile("/usr/bin/open", [url]);
+        openExternal(url);
         return send(res, 200, { url, google: google.status() });
       }
       if (action === "calendars") google.setSelected(body.ids);
@@ -258,13 +267,21 @@ async function googleCallback(req, res, query) {
 let UPDATE_URL = "https://agentaquarium.danamsalem.com/latest.json";
 let DOWNLOAD_URL = null; // where "Update available" leads; null: the url latest.json names
 if (process.env.CLAUDE_LOCKSCREEN_UPDATE_URL) UPDATE_URL = process.env.CLAUDE_LOCKSCREEN_UPDATE_URL; // for testing
-// The app's version, from the Info.plist of the app that bundles this server (aquarium-node lives in Contents/MacOS).
-// Unknown when running from source (node server.js): no update check then.
+// The app's version: from the environment, else the Info.plist of the app that bundles this server (macOS:
+// aquarium-node lives in Contents/MacOS), else VERSION (Linux bundle: aquarium-node lives in bin/, VERSION at
+// the bundle root). Unknown when running from source (node server.js): no update check then.
 const APP_VERSION = process.env.CLAUDE_LOCKSCREEN_VERSION || (() => {
   try {
     const plist = fs.readFileSync(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8");
     return /<key>CFBundleShortVersionString<\/key>\s*<string>([\d.]+)<\/string>/.exec(plist)?.[1] || null;
-  } catch { return null; }
+  } catch {}
+  for (const rel of ["VERSION", path.join("..", "VERSION"), path.join("..", "Resources", "VERSION")]) {
+    try {
+      const v = fs.readFileSync(path.join(path.dirname(process.execPath), rel), "utf8").trim();
+      if (/^\d+(\.\d+)*$/.test(v)) return v;
+    } catch {}
+  }
+  return null;
 })();
 let update = null; // { version, url } when a newer version is out
 const newer = (a, b) => { // is version a newer than b?
@@ -281,6 +298,9 @@ function isUpdatePage(url) {
 }
 async function checkForUpdate() {
   if (!APP_VERSION) return;
+  // latest.json names the macOS download, so only the macOS app checks it (a Linux build may set
+  // CLAUDE_LOCKSCREEN_UPDATE_URL to its own endpoint).
+  if (process.platform !== "darwin" && !process.env.CLAUDE_LOCKSCREEN_UPDATE_URL) return;
   try {
     const res = await fetch(UPDATE_URL, { signal: AbortSignal.timeout(15e3), cache: "no-store" });
     const latest = await res.json();
@@ -307,11 +327,11 @@ const server = http.createServer((req, res) => {
     const cfg = publicConfig();
     // "Use session names" (on by default): label each agent by its Claude session name, else by its folder.
     const sessions = readSessions().map((s) => (cfg.sessionNames !== false && s.title ? { ...s, project: s.title } : s));
-    return send(res, 200, { now: Date.now(), sessions, config: cfg, calendar: calendar.snapshot(), google: google.status(), usage: readUsage(), battery: battery.summary(), awake: awakeStatus(sessions), version: APP_VERSION, update });
+    return send(res, 200, { now: Date.now(), sessions, config: cfg, calendar: calendar.snapshot(), google: google.status(), usage: readUsage(), battery: battery.summary(), awake: awakeStatus(sessions), version: APP_VERSION, update, platform: process.platform });
   }
   if (req.method === "POST" && pathname === "/config") return updateConfig(req, res);
   if (req.method === "POST" && pathname === "/update/open") { // the settings window can't open web pages itself
-    if (update && !process.env.CLAUDE_LOCKSCREEN_NO_OPEN) execFile("/usr/bin/open", [update.url]);
+    if (update) openExternal(update.url);
     return send(res, 200, { update });
   }
   if (req.method === "POST" && pathname === "/calendars/add") return addCalendar(req, res);

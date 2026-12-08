@@ -314,7 +314,7 @@ body.is-offline main { display: none; }
           <li><b>Outlook:</b> Settings → Calendar → Shared calendars → <i>Publish a calendar</i> → copy the <b>ICS</b> link.</li>
           <li><b>Google, without signing in:</b> calendar.google.com → Settings → your calendar → <i>Integrate calendar</i> → <b>Secret address in iCal format</b>.</li>
         </ol>
-        <p>Anyone with the address can read that calendar, so it's stored only on this Mac and never shown on the lock screen. Work accounts sometimes have this address turned off by an admin.</p>
+        <p>Anyone with the address can read that calendar, so it's stored only on this computer and never shown on the lock screen. Work accounts sometimes have this address turned off by an admin.</p>
       </details>
       </div>
       </details>
@@ -358,13 +358,13 @@ body.is-offline main { display: none; }
         <button class="btn" id="readdSaver">Re-add to System Settings</button>
       </div>
       <label class="option">
-        <div class="text"><b>Keep my Mac awake while agents work</b><span id="awakeHint">Your Mac won't fall asleep mid-task. The screen still locks.</span></div>
+        <div class="text"><b>Keep my computer awake while agents work</b><span id="awakeHint">Your computer won't fall asleep mid-task. The screen still locks.</span></div>
         <div class="switch"><input type="checkbox" id="keepAwake"><span></span></div>
       </label>
     </section>
 
     <div class="tips">
-      <p><b>Tip:</b> set a Hot Corner to Start Screen Saver in System Settings → Desktop &amp; Dock → Hot Corners.</p>
+      <p id="tip"><b>Tip:</b> set a Hot Corner to Start Screen Saver in System Settings → Desktop &amp; Dock → Hot Corners.</p>
     </div>
   </main>
 </div>
@@ -585,17 +585,17 @@ function renderStatus(sessions, online) {
   el.innerHTML = `<span class="dot ${cls}"></span><span>${text}</span>`;
 }
 
-// Save battery: shown only on Macs with a battery; while it's on, says whether it's saving right now.
+// Save battery: shown only on computers with a battery; while it's on, says whether it's saving right now.
 function renderPowerSaver(b) {
   $("#powerSaverPart").hidden = !b || !b.present;
   if (!b || !b.present) return;
-  const base = "Uses less battery when your Mac isn't plugged in.";
+  const base = "Uses less battery when your computer isn't plugged in.";
   $("#powerSaverHint").textContent = cfg.powerSaver !== false && b.onBattery ? `${base} On now.` : base;
 }
 
-// While it's on, says whether it's holding the Mac awake right now.
+// While it's on, says whether it's holding the computer awake right now.
 function renderAwakeHint(a) {
-  const base = "Your Mac won't fall asleep mid-task. The screen still locks.";
+  const base = "Your computer won't fall asleep mid-task. The screen still locks.";
   const n = a ? a.working : 0;
   $("#awakeHint").textContent = a && a.on && a.holding ? `On now: ${n === 1 ? "1 agent" : `${n} agents`} working. The screen still locks.` : base;
 }
@@ -647,6 +647,7 @@ async function poll() {
       if (JSON.stringify(cfg) !== before) render();
     }
     renderStatus(j.sessions || [], true);
+    if (j.platform === "linux") $("#tip").innerHTML = `<b>Tip:</b> run <code>agent-aquarium --display</code> for the full-screen scene, Esc closes it. On Cinnamon, Settings → Screensaver can lock the screen for you.`;
     renderUsageHint(j.usage);
     renderAwakeHint(j.awake);
     renderUpdate(j.update, j.version);
@@ -724,7 +725,7 @@ $("#calSync").addEventListener("click", async () => {
 document.querySelectorAll(".info").forEach((el) => el.addEventListener("click", (e) => e.preventDefault()));
 $("#showUsage").addEventListener("change", (e) => save({ showUsage: e.target.checked }, e.target.checked ? "Plan usage on" : "Plan usage hidden"));
 $("#powerSaver").addEventListener("change", (e) => save({ powerSaver: e.target.checked }, e.target.checked ? "Saving battery on battery power" : "Full animation on battery"));
-$("#keepAwake").addEventListener("change", (e) => save({ keepAwake: e.target.checked }, e.target.checked ? "Keeping your Mac awake while agents work" : "Keep awake off"));
+$("#keepAwake").addEventListener("change", (e) => save({ keepAwake: e.target.checked }, e.target.checked ? "Keeping your computer awake while agents work" : "Keep awake off"));
 $("#calTitles").addEventListener("change", (e) => save({ calTitles: e.target.checked }, e.target.checked ? "Meeting names on" : "Meeting names hidden"));
 // Always-on display: only in the app, which tells the page which displays are connected and which one is chosen
 // (window.setDisplays), and opens or closes the full-screen window when you pick one.
@@ -741,12 +742,19 @@ $("#alwaysOn").addEventListener("change", (e) => {
 });
 // The app says whether the screensaver is installed, and adds it back or reruns the guided setup.
 const saverApp = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.saver;
-window.setSaverState = ({ installed }) => {
+let saverPlatform = "darwin";
+window.setSaverState = ({ installed, platform }) => {
+  if (platform) saverPlatform = platform;
   $("#saverPart").hidden = false;
-  $("#saverHint").textContent = installed ? "Missing from System Settings? Add it back." : "It's missing from System Settings. Add it back to use it.";
+  if (saverPlatform === "linux") {
+    $("#saverHint").textContent = installed ? "The full-screen display and xscreensaver entries are installed." : "Add the Always-on display entry so you can launch it from your applications.";
+    $("#readdSaver").textContent = "Add desktop entries";
+  } else {
+    $("#saverHint").textContent = installed ? "Missing from System Settings? Add it back." : "It's missing from System Settings. Add it back to use it.";
+  }
   $("#readdSaver").classList.toggle("primary", !installed);
 };
-$("#readdSaver").addEventListener("click", () => { if (saverApp) saverApp.postMessage("readd"); toast("Added. Pick Agent Aquarium in System Settings."); });
+$("#readdSaver").addEventListener("click", () => { if (saverApp) saverApp.postMessage("readd"); toast(saverPlatform === "linux" ? "Added the Agent Aquarium desktop entries." : "Added. Pick Agent Aquarium in System Settings."); });
 $("#runSetup").addEventListener("click", () => { if (saverApp) saverApp.postMessage("setup"); });
 // Shows the lock screen without starting the real screensaver: a preview window in the app, or a new tab in a browser.
 $("#preview").addEventListener("click", () => {

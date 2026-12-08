@@ -61,7 +61,8 @@ code { font: 12.5px ui-monospace, Menlo, monospace; color: var(--fg); }
 const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.setup;
 const send = (action) => { if (app) app.postMessage(action); };
 const CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg>';
-let state = { claude: false, saver: true, required: true, pane: "Wallpaper" }, at = 0, opened = {};
+let state = { claude: false, saver: true, required: true, pane: "Wallpaper", platform: "darwin" }, at = 0, opened = {};
+const linux = () => state.platform === "linux";
 // The app reports every 2 s: redraw only on a real change, so a button is never replaced in the middle of a click.
 window.setSetupState = (next) => {
   if (JSON.stringify(next) === JSON.stringify(state)) return;
@@ -85,10 +86,20 @@ const STEPS = [
     lead: "This is how the lock screen knows what your sessions are doing.",
     body: state.claude
       ? `<p class="good">${CHECK}Connected. Restart any open Claude Code sessions.</p>`
-      : `<ul class="facts"><li>${CHECK}<span>Adds hooks and a status line to <code>~/.claude/settings.json</code>, after backing it up.</span></li><li>${CHECK}<span>Your own status line keeps working.</span></li><li>${CHECK}<span>Session status stays on this Mac. Remove it any time.</span></li></ul>`,
+      : `<ul class="facts"><li>${CHECK}<span>Adds hooks and a status line to <code>~/.claude/settings.json</code>, after backing it up.</span></li><li>${CHECK}<span>Your own status line keeps working.</span></li><li>${CHECK}<span>Session status stays on this computer. Remove it any time.</span></li></ul>`,
     actions: state.claude ? [["Continue", next]] : [["Connect Claude Code", () => send("connect")], state.required ? ["Quit Agent Aquarium", () => send("quit"), "link"] : ["Not now", () => { send("skipConnect"); next(); }, "link"]],
   }),
-  () => ({
+  () => linux() ? ({
+    title: "Show it full screen, any time",
+    lead: "Linux desktops have no screen-saver slot to pick it in, so Agent Aquarium runs as its own full-screen window. Press Esc on it to close.",
+    body: `<div class="guide"><div class="crumb">Agent Aquarium &nbsp;›&nbsp; Always-on display</div><div class="tile"><img src="/thumbnail.png" alt="The Agent Aquarium display"><div>Agent Aquarium<span>Full screen, on the display you pick</span></div></div><ul class="facts" style="color:#1f1e1d"><li>${CHECK}<span>Launch it from the app menu, the tray fish, or <code>agent-aquarium --display</code>.</span></li><li>${CHECK}<span>On xscreensaver too: <code>agent-aquarium --screensaver</code> is installed as a mode.</span></li></ul></div>`,
+    actions: [
+      ...(opened.saver ? [["I opened it", next]] : []),
+      ["Open the full-screen display", () => { opened.saver = true; send("saver"); render(); }],
+      [`Not listed? Add the desktop entry again`, () => { opened.saver = true; send("readd"); render(); }, "link"],
+      ...(opened.saver ? [] : later()),
+    ],
+  }) : ({
     title: "Pick Agent Aquarium as your screen saver",
     lead: opened.saver ? "In the window that opened, find Agent Aquarium and click it:" : "macOS needs you to choose it yourself. It's one click.",
     body: `<div class="guide"><div class="crumb">System Settings &nbsp;›&nbsp; ${state.pane}</div><div class="tile"><img src="/thumbnail.png" alt="The Agent Aquarium screen saver"><div>Agent Aquarium<span>Click to select it</span></div></div></div>`,
@@ -98,7 +109,12 @@ const STEPS = [
       ...(opened.saver ? [] : later()),
     ],
   }),
-  () => ({
+  () => linux() ? ({
+    title: "Keep your computer locked while it shows",
+    lead: opened.lock ? "Turn locking on, with no delay:" : "So nobody can use your computer while your agents work.",
+    body: `<div class="guide"><div class="crumb">Cinnamon Settings &nbsp;›&nbsp; Screensaver</div><div class="row"><span>Lock screen when the screensaver activates</span><b>On</b></div><div class="row"><span>Delay before locking</span><b>Immediately</b></div></div>`,
+    actions: opened.lock ? [["I set it", next], ["Open Screensaver Settings again", () => send("lock"), "alt"]] : [["Open Screensaver Settings", () => { opened.lock = true; send("lock"); render(); }], ...later()],
+  }) : ({
     title: "Keep your Mac locked while it shows",
     lead: opened.lock ? "Set this option to Immediately:" : "So nobody can use your Mac while your agents work.",
     body: `<div class="guide"><div class="crumb">System Settings &nbsp;›&nbsp; Lock Screen</div><div class="row"><span>Require password after screen saver begins or display is turned off</span><b>Immediately</b></div></div>`,
@@ -106,7 +122,7 @@ const STEPS = [
   }),
   () => ({
     title: "Your aquarium is ready",
-    lead: "Lock your Mac and your agents keep working. Don't tap the glass.",
+    lead: linux() ? "Lock your computer (Ctrl+Alt+L on Cinnamon) and your agents keep working. Don't tap the glass." : "Lock your Mac and your agents keep working. Don't tap the glass.",
     body: state.claude ? "" : `<p class="lead">Claude Code isn't connected yet. You can connect it from the Agent Aquarium menu.</p>`,
     actions: [["Preview the lock screen", () => send("finishPreview")], ["Go to Settings", () => send("finish"), "alt"]],
   }),

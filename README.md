@@ -95,6 +95,19 @@ Try them all live on the [website](https://agentaquarium.danamsalem.com).
 
 **Updating?** When a new version is out, the menu bar fish and Settings tell you. Replace the app in Applications with the new one; your settings stay.
 
+## Linux
+
+On Linux (tested on Linux Mint/Cinnamon, X11) there is no screen-saver slot to plug a web view into, so Agent Aquarium runs as its own full-screen window — plus a tray icon, a systemd user service for the server, and an xscreensaver mode. No sudo needed:
+
+```bash
+git clone https://github.com/danamsalem/agent-aquarium.git
+cd agent-aquarium
+./linux/install.sh
+agent-aquarium
+```
+
+Then finish the short setup (it connects Claude Code, with your consent), leave the scene up with `agent-aquarium --display` (Esc closes it), and set your desktop to lock while it shows. Details, limits and uninstall: [docs/LINUX.md](docs/LINUX.md).
+
 ## Tips
 
 - **Start it any time:** set a Hot Corner to "Start Screen Saver" in System Settings → Desktop & Dock → Hot Corners.

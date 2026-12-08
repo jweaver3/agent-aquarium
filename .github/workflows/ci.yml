@@ -29,3 +29,27 @@ jobs:
           node-version: 24
       - name: Build the app from a clean checkout
         run: macos/build.sh
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the app's runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0 python3-pil
+      - run: node check.js
+      - name: Build the Linux bundle and the release tarball
+        run: linux/release.sh
+      - name: Install into a temp prefix (no systemd user manager here; the server start is best-effort)
+        env:
+          AGENT_AQUARIUM_NO_LAUNCH: "1"
+          PREFIX: ${{ runner.temp }}/prefix
+        run: |
+          linux/install.sh
+          test -x "$PREFIX/bin/agent-aquarium"
+          test -x "$PREFIX/share/agent-aquarium/bin/aquarium-node"
+          ! grep -r "@APP_ROOT@" "$PREFIX/share/applications" "$PREFIX/share/icons" 2>/dev/null
+          "$PREFIX/bin/agent-aquarium" --version

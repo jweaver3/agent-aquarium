@@ -68,6 +68,7 @@ else {
 }
 
 if (Object.keys(hooks).length) settings.hooks = hooks; else delete settings.hooks;
+fs.mkdirSync(path.dirname(SETTINGS), { recursive: true }); // no ~/.claude yet on a fresh install
 fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 2) + "\n");
 console.log(first === "--uninstall" ? "Removed lock screen hooks and status line." : `Added lock screen hooks for ${EVENTS.length} events${usage ? " and the plan usage status line" : ""}.`);
 console.log(`Backup: ${SETTINGS}.bak-lockscreen`);

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Agent Aquarium
+Comment=Lock-screen scene showing what your AI coding agents are doing
+Exec="@APP_ROOT@/agent-aquarium"
+Icon=agent-aquarium
+Terminal=false
+Categories=Utility;
+StartupNotify=true
